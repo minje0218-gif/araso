@@ -15,6 +15,7 @@ constexpr UINT kRequestMessage = WM_APP + 1;
 constexpr UINT kDisconnectMessage = WM_APP + 2;
 constexpr UINT kReleaseMessage = WM_APP + 3;
 constexpr UINT_PTR kUpdateTimer = 1;
+constexpr UINT_PTR kLanguageTimer = 2;
 
 Server *g_server = nullptr;
 
@@ -129,6 +130,8 @@ int Server::Run() {
     Bridge::Shared().WarmUp();
     CloseHandle(CreateThread(nullptr, 0, Listen, this, 0, nullptr));
     // No update checks: this build isn't one of Araso's releases.
+    // Twice a second: the window in front back to Hanyeong if it went over to Korean.
+    SetTimer(window_, kLanguageTimer, 500, nullptr);
     Log("host ready");
 
     MSG message;
@@ -351,6 +354,15 @@ LRESULT CALLBACK Server::Proc(HWND window, UINT message, WPARAM wParam, LPARAM l
         if (wParam == kUpdateTimer) {
             SetTimer(window, kUpdateTimer, 60 * 60 * 1000, nullptr);
             self->CheckForUpdates(false);
+        } else if (wParam == kLanguageTimer) {
+            // Windows' own Korean input method is still listed (Korean needs a keyboard), and
+            // Win+Space or an app starting in it goes over to it: asked back, as the taskbar's
+            // indicator asks a window to change language. Hanyeong is listed under English (US).
+            HWND front = GetForegroundWindow();
+            HKL layout = front ? GetKeyboardLayout(GetWindowThreadProcessId(front, nullptr)) : nullptr;
+            if (layout && PRIMARYLANGID(LOWORD(reinterpret_cast<UINT_PTR>(layout))) == LANG_KOREAN) {
+                PostMessageW(front, WM_INPUTLANGCHANGEREQUEST, 0, static_cast<LPARAM>(0x04090409));
+            }
         }
         return 0;
     case WM_COPYDATA: {
