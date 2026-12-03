@@ -1106,8 +1106,12 @@ LRESULT CALLBACK TextService::WindowProc(HWND window, UINT message, WPARAM wPara
         KillTimer(window, kReplayTimer);
         auto *service = reinterpret_cast<TextService *>(GetWindowLongPtrW(window, GWLP_USERDATA));
         if (service) {
+            // Down and up: the Return's own release was kept (it went down before this was sent),
+            // and an app shown no release takes the next Return for the key repeating.
+            INPUT inputs[2] = {service->delayed_, service->delayed_};
+            inputs[1].ki.dwFlags |= KEYEVENTF_KEYUP;
             service->replayed_ = {true, service->delayed_.ki.wVk, 0, GetTickCount(), true};
-            SendInput(1, &service->delayed_, sizeof service->delayed_);
+            SendInput(2, inputs, sizeof(INPUT));
         }
         return 0;
     }
