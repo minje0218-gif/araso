@@ -364,9 +364,37 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext *context, WPARAM wParam, LPAR
         SeeModifier(context, wParam, lParam);
         return S_OK;
     }
+    if (wParam == VK_RETURN && composition_ && compositionContext_ == context && ReturnGoesThrough(context, lParam)) {
+        return S_OK; // the word went in, and the app gets this Return itself
+    }
     *eaten = HostTakes(wParam, lParam, false) ? TRUE : FALSE;
     if (Verbose()) Log("test down: %s, composing %d", *eaten ? "kept" : "passed", composition_ ? 1 : 0);
     return S_OK;
+}
+
+/// Return on a word composed in the text: the word goes in now, in an edit session made while TSF
+/// asks about the key, and the Return is let through, so the app gets the key it was pressed as,
+/// after the composition ended, as with the system's Korean input method. Sent again later instead,
+/// Claude's app (Electron) dropped it. False when the session can't be had here, or the session
+/// keeps the Return (a Japanese phrase): then the key is kept and handled as any other.
+bool TextService::ReturnGoesThrough(ITfContext *context, LPARAM lParam) {
+    Json key = KeyJson(VK_RETURN, lParam);
+    bool handled = false, replay = false, sent = false;
+    HRESULT hr = Edit(context, true, [&](TfEditCookie cookie) {
+        bool masked = false;
+        Json request = Json::object();
+        request.set("op", "key");
+        request.set("key", key);
+        request.set("context", Snapshot(cookie, context, masked));
+        sent = Exchange(cookie, context, request, handled, &replay);
+        return S_OK;
+    });
+    if (FAILED(hr) || !sent) {
+        if (Verbose()) Log("return: no edit session while testing (0x%08lx)", static_cast<unsigned long>(hr));
+        return false;
+    }
+    if (Verbose()) Log("return: word in, %s", handled ? "kept" : "let through");
+    return !handled;
 }
 
 STDMETHODIMP TextService::OnKeyDown(ITfContext *context, WPARAM wParam, LPARAM lParam, BOOL *eaten) {

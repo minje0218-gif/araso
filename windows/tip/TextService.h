@@ -124,6 +124,7 @@ private:
     bool RightAlt(WPARAM vk, LPARAM lParam);
     void HandleKey(ITfContext *context, WPARAM wParam, LPARAM lParam, const char *op, BOOL *eaten);
     void Replay(WPARAM wParam, LPARAM lParam);
+    bool ReturnGoesThrough(ITfContext *context, LPARAM lParam);
     /// A Return sent again after a moment (`Replay`).
     INPUT delayed_ = {};
     static constexpr UINT_PTR kReplayTimer = 1;
